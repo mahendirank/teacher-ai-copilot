@@ -30,6 +30,34 @@
   h1{ font-size:30px; font-weight:800; margin:16px 0 4px; letter-spacing:-.6px; color:var(--navy);}
   h1 span{ background:linear-gradient(120deg,var(--blue),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent;}
   .tag{ font-size:13.5px; color:var(--muted); font-weight:600; }
+  .howbtn{ background:#fff; border:1px solid var(--line); color:var(--blue); border-radius:20px;
+    padding:7px 16px; font-size:12.5px; font-weight:700; cursor:pointer; margin-top:13px; }
+  .howbtn:active{ transform:scale(.97); }
+
+  /* INTRO OVERLAY */
+  .introBg{ position:fixed; inset:0; background:rgba(8,18,48,.74); z-index:50;
+    display:flex; align-items:center; justify-content:center; padding:16px; }
+  .introBg.hide{ display:none; }
+  .introCard{ background:#fff; border-radius:24px; max-width:440px; width:100%; padding:26px 22px;
+    box-shadow:0 24px 70px rgba(0,0,0,.45); max-height:94vh; overflow:auto; }
+  .introLogo{ display:inline-flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--line);
+    padding:6px 14px; border-radius:30px; font-size:11px; font-weight:800; color:var(--navy); letter-spacing:1px; }
+  .introCard h2{ font-size:27px; margin:15px 0 6px; color:var(--navy); font-weight:800; letter-spacing:-.4px; }
+  .introsub{ font-size:14px; color:var(--muted); margin:0 0 20px; }
+  .introsub b{ color:var(--good); }
+  .istep{ display:flex; gap:13px; align-items:flex-start; margin:15px 0; }
+  .inum{ flex-shrink:0; width:30px; height:30px; border-radius:50%;
+    background:linear-gradient(135deg,var(--blue),var(--violet)); color:#fff; font-weight:800;
+    display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .istep b{ color:var(--navy); font-size:15px; }
+  .istep span{ font-size:13px; color:var(--muted); }
+  .itip{ background:#fffaf0; border:1px solid #f5e3b3; border-radius:11px; padding:11px 13px;
+    font-size:12.5px; color:#8a6d1a; margin-top:18px; }
+  .istart{ width:100%; border:none; border-radius:14px; padding:16px; font-size:16px; font-weight:800;
+    cursor:pointer; margin-top:18px; background:linear-gradient(135deg,var(--blue),var(--violet)); color:#fff; }
+  .istart:active{ transform:scale(.99); }
+  .iby{ text-align:center; font-size:12px; color:var(--muted); margin-top:13px; }
+  .iby b{ color:var(--navy); }
 
   .panel{ background:var(--card); border:1px solid var(--line); border-radius:18px;
     padding:18px; margin-top:16px; box-shadow:0 6px 22px rgba(14,42,107,.07); }
@@ -126,12 +154,35 @@
 </style>
 </head>
 <body>
+
+<!-- ===== WELCOME / HOW-TO-USE OVERLAY (first visit) ===== -->
+<div class="introBg" id="introBg">
+  <div class="introCard">
+    <div class="introLogo"><span class="dot"></span> AI FOR TEACHERS</div>
+    <h2>Welcome, Teacher! 👋</h2>
+    <p class="introsub">Make lesson plans, question papers, worksheets &amp; more in seconds — even straight from your own textbook. It’s <b>free</b> and works right here on your phone.</p>
+
+    <div class="istep"><div class="inum">1</div><div><b>Pick what you want</b><br>
+      <span>Tap a box like “Question Paper”, “Worksheet” or “Lesson Plan”.</span></div></div>
+    <div class="istep"><div class="inum">2</div><div><b>Add your class &amp; chapter</b><br>
+      <span>Choose the class &amp; subject and type the chapter — or tap 📎 to upload your textbook <b>PDF, PPT or a photo</b>.</span></div></div>
+    <div class="istep"><div class="inum">3</div><div><b>Tap “✨ Get the Answer Here”</b><br>
+      <span>Your ready-to-use answer appears right below. Tap <b>Copy</b> and you’re done!</span></div></div>
+
+    <div class="itip">💡 Tip: After an answer, you can ask for changes — “make it shorter”, “add 5 more questions”, “in Tamil”.</div>
+
+    <button class="istart" onclick="closeIntro()">Start now →</button>
+    <div class="iby">Guided by <b>Mahendiran Kannan</b> · 📱 99944 25013</div>
+  </div>
+</div>
+
 <div class="wrap">
 
   <header>
     <div class="logo"><span class="dot"></span> AI FOR TEACHERS · CO-PILOT</div>
     <h1>Teacher <span>AI Co-Pilot</span></h1>
-    <div class="tag">Tap a few buttons → get a perfect AI prompt → done. No typing skills needed.</div>
+    <div class="tag">Tap a few buttons → get your answer → done. No typing skills needed.</div>
+    <button class="howbtn" onclick="showIntro()">❓ How to use this</button>
   </header>
 
   <!-- STEP 1: TASK -->
@@ -424,6 +475,11 @@ function shareWA(){
   const msg = 'Try this FREE *Teacher AI Co-Pilot* 🎓\nMake lesson plans, question papers, worksheets & more in seconds — even from your own textbook PDF.\n\n👉 https://teacherai.zyvoratech.co\n\nShared by Mahendiran Kannan (AI for Teachers) 📱 99944 25013';
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
+
+/* intro / how-to-use */
+function showIntro(){ document.getElementById('introBg').classList.remove('hide'); }
+function closeIntro(){ document.getElementById('introBg').classList.add('hide'); try{ localStorage.setItem('tac_seen','1'); }catch(e){} }
+try{ if(localStorage.getItem('tac_seen')) document.getElementById('introBg').classList.add('hide'); }catch(e){}
 
 /* init */
 refreshExtras(); render();
