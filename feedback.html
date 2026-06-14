@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Feedback — AI for Teachers · Mahendiran Kannan</title>
+<style>
+  :root{ --navy:#0e2a6b; --blue:#1f5fe0; --violet:#5b3df5; --gold:#f5b301; --ink:#16203a;
+    --muted:#64708a; --line:#e4ebf7; --bg:#eef3fc; --good:#16a34a; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);
+    background:linear-gradient(180deg,#dbe6fb,#eef3fc 220px);line-height:1.5;}
+  .wrap{max-width:520px;margin:0 auto;padding:0 16px 50px;}
+  header{text-align:center;padding:26px 8px 10px;}
+  .logo{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+    padding:7px 15px;border-radius:30px;font-size:12px;font-weight:700;color:var(--navy);}
+  .dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--violet));}
+  h1{font-size:25px;font-weight:800;margin:14px 0 4px;color:var(--navy);}
+  .sub{font-size:13.5px;color:var(--muted);}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px;
+    box-shadow:0 6px 22px rgba(14,42,107,.07);}
+  label{display:block;font-size:13px;font-weight:700;margin:14px 0 7px;}
+  label .opt{color:var(--muted);font-weight:500;}
+  input,select,textarea{width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:11px;
+    font-size:15px;font-family:inherit;background:#fff;outline:none;}
+  input:focus,select:focus,textarea:focus{border-color:var(--blue);}
+  textarea{resize:vertical;min-height:64px;}
+  .stars{display:flex;gap:6px;justify-content:space-between;}
+  .star{flex:1;text-align:center;font-size:32px;cursor:pointer;filter:grayscale(1);opacity:.45;transition:.12s;}
+  .star.on{filter:none;opacity:1;transform:scale(1.05);}
+  .ref{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:13px;margin-top:16px;}
+  .ref label{margin-top:0;color:#15803d;}
+  .submit{width:100%;border:none;border-radius:14px;padding:16px;font-size:16px;font-weight:800;cursor:pointer;
+    margin-top:20px;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;}
+  .submit:active{transform:scale(.99);}
+  .thanks{display:none;text-align:center;padding:40px 16px;}
+  .thanks .big{font-size:50px;}
+  .thanks h2{color:var(--good);margin:10px 0;}
+  .by{text-align:center;font-size:12px;color:var(--muted);margin-top:18px;}
+  .by b{color:var(--navy);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span class="dot"></span> AI FOR TEACHERS</div>
+    <h1>How was the workshop?</h1>
+    <div class="sub">60 seconds · your feedback helps more teachers</div>
+  </header>
+
+  <form id="form">
+    <div class="panel">
+      <label>Your rating</label>
+      <div class="stars" id="stars">
+        <span class="star" data-v="1">⭐</span><span class="star" data-v="2">⭐</span>
+        <span class="star" data-v="3">⭐</span><span class="star" data-v="4">⭐</span>
+        <span class="star" data-v="5">⭐</span>
+      </div>
+      <input type="hidden" id="rating" name="rating">
+
+      <label>School name</label>
+      <input name="school" id="school" placeholder="Your school">
+
+      <label>Your name <span class="opt">(optional)</span></label>
+      <input name="name" id="name" placeholder="Teacher name">
+
+      <label>How much time will this save you each week?</label>
+      <select name="timesaved" id="timesaved">
+        <option>5+ hours</option><option>3–5 hours</option><option>1–3 hours</option>
+        <option>Under 1 hour</option><option>Not sure yet</option>
+      </select>
+
+      <label>What did you like most? <span class="opt">(we may share your words)</span></label>
+      <textarea name="liked" id="liked" placeholder="e.g. I made a full question paper in 1 minute!"></textarea>
+
+      <div class="ref">
+        <label>🔗 Which other teacher or school should experience this?</label>
+        <textarea name="referral" id="referral" placeholder="Name / school / WhatsApp number — anyone who'd find this useful"></textarea>
+        <label style="margin-top:12px;">Happy for Mahendiran to contact you? <span class="opt">add your number</span></label>
+        <input name="contact" id="contact" placeholder="Your WhatsApp (optional)">
+      </div>
+
+      <button type="submit" class="submit">Send feedback →</button>
+    </div>
+  </form>
+
+  <div class="thanks" id="thanks">
+    <div class="big">🎉</div>
+    <h2>Thank you!</h2>
+    <p>Your feedback means a lot. Keep using the tool — and please share it with other teachers!</p>
+    <a href="/" style="color:var(--blue);font-weight:700;">← Back to the AI Co-Pilot</a>
+  </div>
+
+  <div class="by">Workshop by <b>Mahendiran Kannan</b> · 📱 99944 25013</div>
+</div>
+
+<script>
+let rating = 0;
+document.querySelectorAll('.star').forEach(s=>{
+  s.onclick=()=>{ rating=+s.dataset.v; document.getElementById('rating').value=rating;
+    document.querySelectorAll('.star').forEach(x=>x.classList.toggle('on', +x.dataset.v<=rating)); };
+});
+document.getElementById('form').onsubmit=async(e)=>{
+  e.preventDefault();
+  const fd=new FormData(e.target);
+  if(!rating) fd.set('rating','');
+  try{ await fetch('/api/feedback',{method:'POST',body:fd}); }catch(err){}
+  document.getElementById('form').style.display='none';
+  document.getElementById('thanks').style.display='block';
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+</script>
+</body>
+</html>

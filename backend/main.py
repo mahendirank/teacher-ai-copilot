@@ -8,12 +8,15 @@ Free-capacity features:
   accounts) — load-balanced, and on a 429/quota error it instantly fails
   over to the next key, then the next model. All stays on the free tier.
 """
-import base64, io, os, mimetypes, threading, subprocess, tempfile, glob
+import base64, io, os, mimetypes, threading, subprocess, tempfile, glob, json, time, html
 import httpx
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+
+DATA_DIR = os.environ.get("DATA_DIR", "data")
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
 
 # --- Keys: comma- or newline-separated. Put keys from DIFFERENT Gmail
 #     accounts here to actually multiply your free quota. ---
@@ -187,6 +190,71 @@ async def ask(
 
     answer, model = await _generate(parts)
     return JSONResponse({"answer": answer, "model": model})
+
+
+# ---------------- FEEDBACK + REFERRALS ----------------
+@app.post("/api/feedback")
+async def feedback(
+    school: str = Form(""), name: str = Form(""), rating: str = Form(""),
+    timesaved: str = Form(""), liked: str = Form(""), referral: str = Form(""),
+    contact: str = Form(""),
+):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "school": school, "name": name,
+           "rating": rating, "timesaved": timesaved, "liked": liked,
+           "referral": referral, "contact": contact}
+    with open(os.path.join(DATA_DIR, "feedback.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return {"ok": True}
+
+
+@app.get("/api/feedback/all", response_class=HTMLResponse)
+def feedback_all(token: str = ""):
+    if not ADMIN_TOKEN or token != ADMIN_TOKEN:
+        raise HTTPException(403, "Invalid or missing token.")
+    rows = []
+    path = os.path.join(DATA_DIR, "feedback.jsonl")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        rows.append(json.loads(line))
+                    except Exception:
+                        pass
+    rows.reverse()
+    n = len(rows)
+    ratings = [int(r["rating"]) for r in rows if str(r.get("rating", "")).isdigit()]
+    avg = round(sum(ratings) / len(ratings), 1) if ratings else "-"
+    refs = [r for r in rows if r.get("referral", "").strip()]
+    e = lambda s: html.escape(str(s or ""))
+    cards = ""
+    for r in rows:
+        cards += f"""<div class='c'>
+          <div class='top'><b>{e(r.get('school','—'))}</b> · {e(r.get('name','')) or 'Anon'} · ⭐{e(r.get('rating','-'))} · {e(r.get('ts'))}</div>
+          <div class='q'>“{e(r.get('liked',''))}”</div>
+          {('<div class=ref>🔗 Referral: '+e(r.get('referral',''))+'</div>') if r.get('referral','').strip() else ''}
+          {('<div class=ct>📞 '+e(r.get('contact',''))+'</div>') if r.get('contact','').strip() else ''}
+          <div class='ts2'>Time saved: {e(r.get('timesaved','-'))}</div>
+        </div>"""
+    return f"""<!DOCTYPE html><html><head><meta charset=utf-8>
+    <meta name=viewport content='width=device-width,initial-scale=1'>
+    <title>Feedback — AI for Teachers</title><style>
+    body{{font-family:-apple-system,Segoe UI,Roboto,Arial;margin:0;background:#eef3fc;color:#16203a}}
+    .wrap{{max-width:680px;margin:0 auto;padding:18px}}
+    h1{{color:#0e2a6b}} .stat{{display:flex;gap:10px;margin:14px 0}}
+    .s{{flex:1;background:#fff;border:1px solid #e2e8f4;border-radius:14px;padding:14px;text-align:center}}
+    .s b{{display:block;font-size:26px;color:#1f5fe0}}
+    .c{{background:#fff;border:1px solid #e2e8f4;border-radius:14px;padding:14px;margin:10px 0}}
+    .top{{font-size:12px;color:#64708a;margin-bottom:6px}}
+    .q{{font-size:15px;font-style:italic}} .ref{{margin-top:8px;background:#f0fdf4;border-left:3px solid #16a34a;padding:8px;border-radius:6px;font-size:13px}}
+    .ct{{margin-top:6px;font-size:13px;color:#1f5fe0}} .ts2{{margin-top:6px;font-size:12px;color:#94a3b8}}
+    </style></head><body><div class=wrap>
+    <h1>📋 Workshop Feedback</h1>
+    <div class=stat><div class=s><b>{n}</b>responses</div><div class=s><b>{avg}</b>avg rating</div><div class=s><b>{len(refs)}</b>referrals</div></div>
+    {cards or '<p>No responses yet.</p>'}
+    </div></body></html>"""
 
 
 # Serve the front-end app (index.html, QR images). Mounted LAST so /api/* wins.
