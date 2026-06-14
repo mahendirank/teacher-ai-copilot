@@ -58,6 +58,24 @@
   .lp.active{ border-color:var(--violet); background:#f5f3ff; color:var(--violet); }
   .hide{ display:none !important; }
 
+  /* BOOK MODE */
+  .book{ border:1.5px solid #cfe0ff; background:linear-gradient(180deg,#f5f9ff,#fff); }
+  .bookmsg{ font-size:13px; color:var(--muted); margin:0 0 12px; }
+  .bookmsg b{ color:var(--navy); }
+  .upbtns{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .up{ border:1.5px solid var(--line); background:#fff; border-radius:11px; padding:11px 6px; font-size:12.5px;
+    font-weight:700; cursor:pointer; color:var(--navy); line-height:1.3; }
+  .up.nb{ border-color:#d6c2ff; } .up.cg{ border-color:#bfe9d9; } .up.gm{ border-color:#c4d6ff; }
+  .up:active{ transform:scale(.97); }
+  .switch{ display:flex; align-items:center; gap:10px; margin:14px 0 0; font-size:13px; font-weight:700;
+    color:var(--ink); cursor:pointer; }
+  .switch input{ display:none; }
+  .switch .sw{ width:46px; height:26px; border-radius:20px; background:#cfd8ea; position:relative; transition:.2s; flex-shrink:0;}
+  .switch .sw::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%;
+    background:#fff; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.25);}
+  .switch input:checked + .sw{ background:var(--good); }
+  .switch input:checked + .sw::after{ transform:translateX(20px); }
+
   /* OUTPUT */
   .out{ background:#0d1730; color:#d6e4ff; border-radius:13px; padding:15px 16px; font-size:13px;
     line-height:1.6; white-space:pre-wrap; max-height:230px; overflow:auto; margin-top:4px;
@@ -106,6 +124,22 @@
     <div class="tiles" id="tiles"></div>
   </div>
 
+  <!-- BOOK UPLOAD -->
+  <div class="panel book">
+    <div class="step">📚 Use your own textbook (optional · most powerful)</div>
+    <p class="bookmsg">Upload your chapter <b>PDF or PPT</b> to the AI once — then every lesson plan, question paper &amp; answer comes straight from <b>your actual book</b>, word-for-word, not generic content.</p>
+    <div class="upbtns">
+      <button class="up nb" onclick="openTool('nb')">📓 NotebookLM<br><small>best for books</small></button>
+      <button class="up cg" onclick="openTool('cg')">🟢 ChatGPT<br><small>attach 📎</small></button>
+      <button class="up gm" onclick="openTool('gm')">🔷 Gemini<br><small>attach 📎</small></button>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="grounded">
+      <span class="sw"></span>
+      <span>I’ve uploaded my book — base every answer on it</span>
+    </label>
+  </div>
+
   <!-- STEP 2: DETAILS -->
   <div class="panel">
     <div class="step">Step 2 · Your class details</div>
@@ -145,6 +179,10 @@
       <label id="lblNote">Topic to explain / message about</label>
       <input id="note" placeholder="">
     </div>
+    <div id="extraBook" class="hide">
+      <label>What do you want from your book?</label>
+      <select id="bookact"></select>
+    </div>
 
     <label>Language of output</label>
     <div class="pills" id="langPills">
@@ -164,7 +202,7 @@
       <button class="act b-copy" onclick="copyOnly()">📋 Copy prompt</button>
       <button class="act b-wa" onclick="shareWA()">🟢 Share this tool on WhatsApp</button>
     </div>
-    <div class="hintbar"><b>Tip:</b> The button copies your prompt AND opens the AI. Just <b>paste (long-press → Paste)</b> if it isn’t already filled, then press enter. Read the result, then tell it “make it shorter / add 5 more / explain in Tamil”.</div>
+    <div class="hintbar"><b>Tip:</b> Using your own book? First tap a 📚 upload button above, attach your chapter PDF/PPT, then turn on the green switch — now every answer comes from <b>your book</b>. The buttons copy your prompt AND open the AI: just <b>paste (long-press → Paste)</b> if needed, press enter, then refine with “make it shorter / add 5 more / explain in Tamil”.</div>
   </div>
 
   <!-- AUTHOR -->
@@ -186,6 +224,7 @@
 <script>
 /* ---------------- DATA ---------------- */
 const TASKS = [
+  {id:'book',    ic:'📚', t:'Ask My Book'},
   {id:'lesson',  ic:'📘', t:'Lesson Plan'},
   {id:'worksheet',ic:'📝', t:'Worksheet'},
   {id:'paper',   ic:'📄', t:'Question Paper'},
@@ -200,7 +239,26 @@ const TASKS = [
 
 const ROLE = (s)=>`Act as an experienced Tamil Nadu State Board (Samacheer Kalvi) teacher for Class ${s.cls}, subject ${s.sub}. Follow the state syllabus. Keep language simple and age-appropriate. Answer in ${s.lang}.`;
 
+const BOOK_ACTIONS = [
+  {v:'Summarise this whole chapter into simple points students can revise quickly.', t:'Summarise the chapter'},
+  {v:'List the 15 most important exam questions from this chapter (mix of 1, 2 and 5 mark), with the marks shown.', t:'Important exam questions'},
+  {v:'Make short, neat revision notes / key points from this chapter for last-minute study.', t:'Revision notes'},
+  {v:'Create a complete question paper WITH a detailed answer key, based only on this chapter.', t:'Question paper from book'},
+  {v:'Create a 3-level worksheet (easy / medium / challenge) with an answer key, based only on this chapter.', t:'Worksheet from book'},
+  {v:'Find real-life Indian examples and simple analogies from this chapter to explain it to students.', t:'Real-life examples'},
+  {v:'Make 10 flashcards (question on front, short answer on back) from this chapter.', t:'Flashcards'},
+  {v:'Make a 10-question quiz (4 options each, correct answer marked) from this chapter for Kahoot/Quizizz.', t:'Quiz from book'},
+  {v:'__EXPLAIN__', t:'Explain a specific line / concept'},
+  {v:'__DOUBT__', t:'Solve a student doubt'},
+];
+
 const BUILD = {
+  book: s=>{
+    let act = s.bookact||BOOK_ACTIONS[0].v;
+    if(act==='__EXPLAIN__') act = `Explain this specific line/concept from the chapter in very simple words for a Class ${s.cls} student, with one example: "${s.note||'[type the line or concept]'}".`;
+    else if(act==='__DOUBT__') act = `A student has this doubt about the chapter — answer it simply with an example a Class ${s.cls} student understands: "${s.note||'[type the doubt]'}".`;
+    return `${ROLE(s)}\n\nI have uploaded my textbook chapter${s.topic?' "'+s.topic+'"':''} as a file. Using ONLY the content of that uploaded document (do not add outside information): ${act}`;
+  },
   lesson: s=>`${ROLE(s)}\n\nCreate a clear 40-minute lesson plan for the chapter/topic "${s.topic}". Include: 2-3 learning objectives, a 5-minute warm-up question, the main teaching points in simple numbered steps, ONE classroom activity, a real-life Indian example students relate to, and 3 quick check-for-understanding questions. Present it as a neat table.`,
   worksheet: s=>`${ROLE(s)}\n\nCreate a practice worksheet on "${s.topic}" with THREE levels: (A) Easy for students who struggle, (B) Medium for average students, (C) Challenge for fast learners — 5 questions each. Mix fill-in-the-blanks, match-the-following, MCQs and short answers. Add a clear ANSWER KEY at the end.`,
   paper: s=>`${ROLE(s)}\n\nCreate a ${s.marks}-mark question paper on "${s.topic}" in State Board exam pattern with about ${s.qcount} questions: Section A (1-mark MCQs), Section B (2-mark short answers), Section C (5-mark long answers). Show the marks beside every question. Then provide a DETAILED ANSWER KEY with a marking scheme (how many marks for each point) so any teacher can correct it consistently.`,
@@ -213,11 +271,11 @@ const BUILD = {
   remedial: s=>`${ROLE(s)}\n\nA Class ${s.cls} student is weak in "${s.topic}". Give a simple 3-step plan to help them catch up, plus 3 very easy practice questions to build their confidence, and one encouraging line to tell the student.`,
 };
 
-const EXTRA = { paper:'marks', quiz:'marks', remarks:'students', parent:'note', explain:'note' };
+const EXTRA = { book:'book', paper:'marks', quiz:'marks', remarks:'students', parent:'note', explain:'note' };
 const NOTE_LABEL = { parent:'What is the message about? (exam date, PTM, holiday, fee reminder…)', explain:'Which exact concept should be explained?' };
 
 /* ---------------- STATE ---------------- */
-let S = { task:'lesson', cls:'8', sub:'Science', topic:'', lang:'English', marks:'50', qcount:'10', students:'', note:'' };
+let S = { task:'lesson', cls:'8', sub:'Science', topic:'', lang:'English', marks:'50', qcount:'10', students:'', note:'', grounded:false, bookact:BOOK_ACTIONS[0].v };
 
 /* ---------------- BUILD UI ---------------- */
 const tilesEl = document.getElementById('tiles');
@@ -235,16 +293,24 @@ const clsEl=document.getElementById('cls');
 });
 
 function refreshExtras(){
-  ['extraMarks','extraStudents','extraNote'].forEach(i=>document.getElementById(i).classList.add('hide'));
+  ['extraMarks','extraStudents','extraNote','extraBook'].forEach(i=>document.getElementById(i).classList.add('hide'));
   const e=EXTRA[S.task];
   if(e==='marks') document.getElementById('extraMarks').classList.remove('hide');
   if(e==='students') document.getElementById('extraStudents').classList.remove('hide');
   if(e==='note'){ document.getElementById('extraNote').classList.remove('hide');
     document.getElementById('lblNote').textContent = NOTE_LABEL[S.task]||'Details';
   }
+  if(e==='book'){
+    document.getElementById('extraBook').classList.remove('hide');
+    const a=document.getElementById('bookact').value;
+    if(a==='__EXPLAIN__'||a==='__DOUBT__'){
+      document.getElementById('extraNote').classList.remove('hide');
+      document.getElementById('lblNote').textContent = a==='__EXPLAIN__'?'Which line / concept to explain?':'What is the student’s doubt?';
+    }
+  }
   // topic label tweaks
   document.getElementById('lblTopic').textContent =
-    (S.task==='remarks')?'Subject area (optional)':'Chapter / Topic';
+    (S.task==='remarks')?'Subject area (optional)':(S.task==='book')?'Chapter name (optional)':'Chapter / Topic';
 }
 
 /* bind inputs */
@@ -260,9 +326,26 @@ document.querySelectorAll('#langPills .lp').forEach(p=>{
     p.classList.add('active'); S.lang=p.dataset.l; render(); };
 });
 
+/* book mode */
+const bookactEl=document.getElementById('bookact');
+BOOK_ACTIONS.forEach(b=>{ const o=document.createElement('option'); o.value=b.v; o.textContent=b.t; bookactEl.appendChild(o); });
+bookactEl.onchange=e=>{ S.bookact=e.target.value; refreshExtras(); render(); };
+document.getElementById('grounded').onchange=e=>{ S.grounded=e.target.checked; render(); };
+
+function openTool(t){
+  const url = t==='nb' ? 'https://notebooklm.google.com/'
+            : t==='cg' ? 'https://chatgpt.com/'
+            :            'https://gemini.google.com/app';
+  toast(t==='nb' ? 'Opening NotebookLM → tap “+ Add source”' : 'Opening → tap 📎 to attach your PDF/PPT');
+  setTimeout(()=>window.open(url,'_blank'),300);
+}
+
 /* ---------------- RENDER PROMPT ---------------- */
 function render(){
-  const txt = BUILD[S.task](S);
+  let txt = BUILD[S.task](S);
+  if(S.grounded && S.task!=='book'){
+    txt += "\n\nIMPORTANT: I have uploaded my textbook chapter as a file — base your answer ONLY on that uploaded document, not on outside information.";
+  }
   document.getElementById('out').textContent = txt;
   return txt;
 }
