@@ -75,6 +75,22 @@
     background:#fff; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.25);}
   .switch input:checked + .sw{ background:var(--good); }
   .switch input:checked + .sw::after{ transform:translateX(20px); }
+  .filepick{ width:100%; border:2px dashed #9bb8f0; background:#fff; color:var(--navy); border-radius:13px;
+    padding:16px; font-size:15px; font-weight:800; cursor:pointer; }
+  .filepick:active{ transform:scale(.99); }
+  .fname{ font-size:12.5px; color:var(--muted); margin-top:8px; text-align:center; font-weight:600; }
+  .fname.has{ color:var(--good); }
+  .orsmall{ font-size:12px; color:var(--muted); margin-top:14px; text-align:center; }
+  .orsmall a{ color:var(--blue); font-weight:700; cursor:pointer; text-decoration:underline; }
+  .b-here{ width:100%; margin-top:12px; background:linear-gradient(135deg,#f5b301,#f59e0b); color:#3a2a00; }
+  .orline{ text-align:center; font-size:11.5px; color:var(--muted); margin:16px 0 10px; font-weight:600; }
+  #answerWrap{ margin-top:14px; }
+  .ansbar{ display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:800;
+    color:var(--good); margin-bottom:6px; }
+  .ansbtn{ border:1px solid var(--line); background:#fff; border-radius:8px; padding:5px 10px; font-size:12px;
+    font-weight:700; cursor:pointer; color:var(--navy); }
+  .ans{ background:#f0fdf4; border:1px solid #bbf7d0; border-radius:13px; padding:15px 16px; font-size:14px;
+    line-height:1.6; white-space:pre-wrap; max-height:340px; overflow:auto; color:var(--ink); }
 
   /* OUTPUT */
   .out{ background:#0d1730; color:#d6e4ff; border-radius:13px; padding:15px 16px; font-size:13px;
@@ -127,17 +143,17 @@
   <!-- BOOK UPLOAD -->
   <div class="panel book">
     <div class="step">📚 Use your own textbook (optional · most powerful)</div>
-    <p class="bookmsg">Upload your chapter <b>PDF or PPT</b> to the AI once — then every lesson plan, question paper &amp; answer comes straight from <b>your actual book</b>, word-for-word, not generic content.</p>
-    <div class="upbtns">
-      <button class="up nb" onclick="openTool('nb')">📓 NotebookLM<br><small>best for books</small></button>
-      <button class="up cg" onclick="openTool('cg')">🟢 ChatGPT<br><small>attach 📎</small></button>
-      <button class="up gm" onclick="openTool('gm')">🔷 Gemini<br><small>attach 📎</small></button>
-    </div>
+    <p class="bookmsg">Upload your chapter <b>PDF, PPT or photo</b> right here — then the answer comes straight from <b>your actual book</b>, inside this app. No ChatGPT, no login.</p>
+    <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.pptx,.docx,.txt" hidden>
+    <button class="filepick" onclick="document.getElementById('file').click()">📎 Upload my chapter (PDF / PPT / photo)</button>
+    <div class="fname" id="fname">No file chosen yet</div>
     <label class="switch">
       <input type="checkbox" id="grounded">
       <span class="sw"></span>
-      <span>I’ve uploaded my book — base every answer on it</span>
+      <span>Base every answer only on my uploaded file</span>
     </label>
+    <div class="orsmall">Prefer the big free tools instead? &nbsp;
+      <a onclick="openTool('nb')">NotebookLM</a> · <a onclick="openTool('cg')">ChatGPT</a> · <a onclick="openTool('gm')">Gemini</a></div>
   </div>
 
   <!-- STEP 2: DETAILS -->
@@ -196,6 +212,12 @@
   <div class="panel">
     <div class="step">Step 3 · Your ready-to-use prompt</div>
     <div class="out" id="out">Choose a task above…</div>
+    <button class="act b-here" onclick="answerHere()">✨ Get the Answer Here</button>
+    <div id="answerWrap" class="hide">
+      <div class="ansbar">✅ Your answer <button class="ansbtn" onclick="copyAns()">📋 Copy</button></div>
+      <div class="ans" id="ans"></div>
+    </div>
+    <div class="orline">— or send the prompt to a free AI tool —</div>
     <div class="btns">
       <button class="act b-chat" onclick="go('chatgpt')">🟢 Open in ChatGPT</button>
       <button class="act b-gem" onclick="go('gemini')">🔷 Open in Gemini</button>
@@ -340,6 +362,35 @@ function openTool(t){
   setTimeout(()=>window.open(url,'_blank'),300);
 }
 
+/* ---- IN-APP AI (upload + answer here) ---- */
+const API_BASE = location.hostname.indexOf('teacherai')>-1 ? '' : 'https://teacherai.zyvoratech.co';
+let FILE = null;
+document.getElementById('file').onchange = e=>{
+  FILE = e.target.files[0] || null;
+  const f=document.getElementById('fname');
+  if(FILE){ f.textContent = '✓ ' + FILE.name; f.classList.add('has'); document.getElementById('grounded').checked=true; S.grounded=true; render(); }
+  else{ f.textContent='No file chosen yet'; f.classList.remove('has'); }
+};
+
+async function answerHere(){
+  const q = render();
+  const wrap=document.getElementById('answerWrap'), ans=document.getElementById('ans');
+  wrap.classList.remove('hide');
+  ans.textContent = FILE ? '⏳ Reading your file and thinking… (10–30 sec)' : '⏳ Thinking…';
+  ans.scrollIntoView({behavior:'smooth', block:'nearest'});
+  const fd=new FormData(); fd.append('question', q); fd.append('lang', S.lang);
+  if(FILE) fd.append('file', FILE);
+  try{
+    const r = await fetch(API_BASE + '/api/ask', { method:'POST', body:fd });
+    let data={}; try{ data = await r.json(); }catch(e){}
+    if(!r.ok){ ans.textContent = '⚠️ ' + (data.detail || 'The AI is busy. Try again, or use the ChatGPT button below.'); return; }
+    ans.textContent = data.answer || 'No answer came back. Try rephrasing.';
+  }catch(err){
+    ans.textContent = '⚠️ Could not connect to the AI. Check your internet — or tap “Open in ChatGPT” below as a backup.';
+  }
+}
+function copyAns(){ copy(document.getElementById('ans').textContent); toast('Answer copied ✓'); }
+
 /* ---------------- RENDER PROMPT ---------------- */
 function render(){
   let txt = BUILD[S.task](S);
@@ -370,7 +421,7 @@ function go(which){
   setTimeout(()=>window.open(url,'_blank'),350);
 }
 function shareWA(){
-  const msg = 'Try this free *Teacher AI Co-Pilot* — make lesson plans, question papers & worksheets in seconds with AI. Shared by Mahendiran Kannan (AI for Teachers). 📱 99944 25013';
+  const msg = 'Try this FREE *Teacher AI Co-Pilot* 🎓\nMake lesson plans, question papers, worksheets & more in seconds — even from your own textbook PDF.\n\n👉 https://teacherai.zyvoratech.co\n\nShared by Mahendiran Kannan (AI for Teachers) 📱 99944 25013';
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
 
