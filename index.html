@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Teacher AI Co-Pilot — by Mahendiran Kannan</title>
+<style>
+  :root{
+    --navy:#0e2a6b; --blue:#1f5fe0; --violet:#5b3df5; --gold:#f5b301;
+    --ink:#16203a; --muted:#64708a; --line:#e4ebf7; --bg:#eef3fc;
+    --card:#ffffff; --good:#16a34a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(180deg,#dbe6fb 0%,#eef3fc 220px,#eef3fc 100%);
+    color:var(--ink); line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{ max-width:560px; margin:0 auto; padding:0 16px 60px; }
+
+  /* HEADER */
+  header{ text-align:center; padding:26px 8px 14px; }
+  .logo{
+    display:inline-flex; align-items:center; gap:9px; background:#fff; border:1px solid var(--line);
+    padding:7px 15px; border-radius:30px; font-size:12px; font-weight:700; color:var(--navy);
+    box-shadow:0 4px 14px rgba(14,42,107,.08); letter-spacing:.5px;
+  }
+  .logo .dot{ width:9px; height:9px; border-radius:50%;
+    background:linear-gradient(135deg,var(--blue),var(--violet)); }
+  h1{ font-size:30px; font-weight:800; margin:16px 0 4px; letter-spacing:-.6px; color:var(--navy);}
+  h1 span{ background:linear-gradient(120deg,var(--blue),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .tag{ font-size:13.5px; color:var(--muted); font-weight:600; }
+
+  .panel{ background:var(--card); border:1px solid var(--line); border-radius:18px;
+    padding:18px; margin-top:16px; box-shadow:0 6px 22px rgba(14,42,107,.07); }
+  .step{ font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--blue);
+    font-weight:800; margin-bottom:10px; }
+
+  /* TASK TILES */
+  .tiles{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile{ border:1.5px solid var(--line); border-radius:14px; padding:13px 12px; cursor:pointer;
+    background:#fff; transition:.15s; display:flex; align-items:center; gap:10px; }
+  .tile:hover{ border-color:#bcd0f5; }
+  .tile.active{ border-color:var(--blue); background:#f3f7ff; box-shadow:0 0 0 3px rgba(31,95,224,.12);}
+  .tile .ic{ font-size:22px; line-height:1; }
+  .tile .t{ font-size:13.5px; font-weight:700; color:var(--navy); }
+
+  /* FORM */
+  label{ display:block; font-size:12.5px; font-weight:700; color:var(--ink); margin:14px 0 6px; }
+  select,input,textarea{ width:100%; padding:12px 13px; border:1.5px solid var(--line); border-radius:11px;
+    font-size:15px; font-family:inherit; background:#fff; color:var(--ink); outline:none; }
+  select:focus,input:focus,textarea:focus{ border-color:var(--blue); }
+  textarea{ resize:vertical; min-height:64px; }
+  .row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pills{ display:flex; gap:8px; flex-wrap:wrap; }
+  .lp{ flex:1; min-width:90px; text-align:center; padding:11px 8px; border:1.5px solid var(--line);
+    border-radius:11px; font-size:13.5px; font-weight:700; cursor:pointer; background:#fff; color:var(--muted);}
+  .lp.active{ border-color:var(--violet); background:#f5f3ff; color:var(--violet); }
+  .hide{ display:none !important; }
+
+  /* OUTPUT */
+  .out{ background:#0d1730; color:#d6e4ff; border-radius:13px; padding:15px 16px; font-size:13px;
+    line-height:1.6; white-space:pre-wrap; max-height:230px; overflow:auto; margin-top:4px;
+    font-family:"SF Mono",Menlo,Consolas,monospace; }
+  .btns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  button.act{ border:none; border-radius:13px; padding:15px 10px; font-size:14.5px; font-weight:800;
+    cursor:pointer; color:#fff; display:flex; align-items:center; justify-content:center; gap:7px;}
+  .b-chat{ background:linear-gradient(135deg,#10a37f,#0d8a6c); }
+  .b-gem{ background:linear-gradient(135deg,#1f5fe0,#5b3df5); }
+  .b-copy{ background:var(--navy); grid-column:1 / -1; }
+  .b-wa{ background:#25d366; grid-column:1 / -1; }
+  button.act:active{ transform:scale(.98); }
+  .toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:var(--good); color:#fff; padding:12px 22px; border-radius:30px; font-weight:700; font-size:14px;
+    opacity:0; transition:.25s; box-shadow:0 8px 24px rgba(22,163,74,.4); z-index:9; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .hintbar{ background:#fffaf0; border:1px solid #f5e3b3; border-radius:11px; padding:11px 13px;
+    font-size:12.5px; color:#8a6d1a; margin-top:14px; }
+  .hintbar b{ color:#6b540f; }
+
+  /* FOOTER CARD */
+  .author{ margin-top:18px; background:linear-gradient(135deg,var(--navy),var(--violet)); color:#fff;
+    border-radius:18px; padding:18px; display:flex; justify-content:space-between; align-items:center; gap:14px;}
+  .author .n{ font-size:17px; font-weight:800; }
+  .author .r{ font-size:12px; opacity:.9; margin-top:2px;}
+  .author .c{ font-size:12.5px; margin-top:8px; line-height:1.6; opacity:.95;}
+  .author a{ color:#ffe79a; text-decoration:none; font-weight:700;}
+  .author .qr{ background:#fff; color:var(--navy); border-radius:12px; width:78px; height:78px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:9px; text-align:center; padding:6px; font-weight:700;}
+  .credit{ text-align:center; font-size:11.5px; color:var(--muted); margin-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo"><span class="dot"></span> AI FOR TEACHERS · CO-PILOT</div>
+    <h1>Teacher <span>AI Co-Pilot</span></h1>
+    <div class="tag">Tap a few buttons → get a perfect AI prompt → done. No typing skills needed.</div>
+  </header>
+
+  <!-- STEP 1: TASK -->
+  <div class="panel">
+    <div class="step">Step 1 · What do you want to create?</div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <!-- STEP 2: DETAILS -->
+  <div class="panel">
+    <div class="step">Step 2 · Your class details</div>
+    <div class="row">
+      <div>
+        <label>Class</label>
+        <select id="cls"></select>
+      </div>
+      <div>
+        <label>Subject</label>
+        <select id="sub">
+          <option>Tamil</option><option>English</option><option selected>Science</option>
+          <option>Mathematics</option><option>Social Science</option><option>Computer Science</option>
+          <option>EVS</option><option>Physics</option><option>Chemistry</option><option>Biology</option>
+          <option>Commerce</option><option>Accountancy</option><option>Economics</option>
+        </select>
+      </div>
+    </div>
+
+    <label id="lblTopic">Chapter / Topic</label>
+    <input id="topic" placeholder="e.g. Photosynthesis  /  Fractions  /  The French Revolution">
+
+    <!-- extra fields appear here based on task -->
+    <div id="extraMarks" class="hide">
+      <div class="row">
+        <div><label>Total marks</label>
+          <select id="marks"><option>25</option><option selected>50</option><option>75</option><option>90</option><option>100</option></select></div>
+        <div><label>Number of questions</label>
+          <input id="qcount" type="number" value="10" min="3" max="60"></div>
+      </div>
+    </div>
+    <div id="extraStudents" class="hide">
+      <label>Student list (name — a few traits, one per line)</label>
+      <textarea id="students" placeholder="Ravi — good in maths, talks too much&#10;Priya — hardworking but shy"></textarea>
+    </div>
+    <div id="extraNote" class="hide">
+      <label id="lblNote">Topic to explain / message about</label>
+      <input id="note" placeholder="">
+    </div>
+
+    <label>Language of output</label>
+    <div class="pills" id="langPills">
+      <div class="lp active" data-l="English">English</div>
+      <div class="lp" data-l="Tamil">தமிழ் Tamil</div>
+      <div class="lp" data-l="both Tamil and English (side by side)">Both</div>
+    </div>
+  </div>
+
+  <!-- STEP 3: OUTPUT -->
+  <div class="panel">
+    <div class="step">Step 3 · Your ready-to-use prompt</div>
+    <div class="out" id="out">Choose a task above…</div>
+    <div class="btns">
+      <button class="act b-chat" onclick="go('chatgpt')">🟢 Open in ChatGPT</button>
+      <button class="act b-gem" onclick="go('gemini')">🔷 Open in Gemini</button>
+      <button class="act b-copy" onclick="copyOnly()">📋 Copy prompt</button>
+      <button class="act b-wa" onclick="shareWA()">🟢 Share this tool on WhatsApp</button>
+    </div>
+    <div class="hintbar"><b>Tip:</b> The button copies your prompt AND opens the AI. Just <b>paste (long-press → Paste)</b> if it isn’t already filled, then press enter. Read the result, then tell it “make it shorter / add 5 more / explain in Tamil”.</div>
+  </div>
+
+  <!-- AUTHOR -->
+  <div class="author">
+    <div>
+      <div class="n">Mahendiran Kannan</div>
+      <div class="r">AI Generalist · Certified GenAI — IIT Patna</div>
+      <div class="c">📱 <a href="https://wa.me/919994425013">99944 25013</a> (WhatsApp)<br>
+      ✉️ <a href="mailto:mahendiranconsultant@gmail.com">mahendiranconsultant@gmail.com</a></div>
+    </div>
+    <div class="qr">SCAN TO SAVE CONTACT</div>
+  </div>
+
+  <div class="credit">“AI will not replace teachers. Teachers who use AI will replace teachers who don’t.”</div>
+</div>
+
+<div class="toast" id="toast">Copied ✓</div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const TASKS = [
+  {id:'lesson',  ic:'📘', t:'Lesson Plan'},
+  {id:'worksheet',ic:'📝', t:'Worksheet'},
+  {id:'paper',   ic:'📄', t:'Question Paper'},
+  {id:'quiz',    ic:'🎯', t:'Quiz / MCQs'},
+  {id:'remarks', ic:'🗒️', t:'Report Remarks'},
+  {id:'parent',  ic:'💬', t:'Parent Message'},
+  {id:'slides',  ic:'📊', t:'Slides Outline'},
+  {id:'explain', ic:'💡', t:'Explain Simply'},
+  {id:'activity',ic:'🎲', t:'Activity Ideas'},
+  {id:'remedial',ic:'🌱', t:'Help Weak Student'},
+];
+
+const ROLE = (s)=>`Act as an experienced Tamil Nadu State Board (Samacheer Kalvi) teacher for Class ${s.cls}, subject ${s.sub}. Follow the state syllabus. Keep language simple and age-appropriate. Answer in ${s.lang}.`;
+
+const BUILD = {
+  lesson: s=>`${ROLE(s)}\n\nCreate a clear 40-minute lesson plan for the chapter/topic "${s.topic}". Include: 2-3 learning objectives, a 5-minute warm-up question, the main teaching points in simple numbered steps, ONE classroom activity, a real-life Indian example students relate to, and 3 quick check-for-understanding questions. Present it as a neat table.`,
+  worksheet: s=>`${ROLE(s)}\n\nCreate a practice worksheet on "${s.topic}" with THREE levels: (A) Easy for students who struggle, (B) Medium for average students, (C) Challenge for fast learners — 5 questions each. Mix fill-in-the-blanks, match-the-following, MCQs and short answers. Add a clear ANSWER KEY at the end.`,
+  paper: s=>`${ROLE(s)}\n\nCreate a ${s.marks}-mark question paper on "${s.topic}" in State Board exam pattern with about ${s.qcount} questions: Section A (1-mark MCQs), Section B (2-mark short answers), Section C (5-mark long answers). Show the marks beside every question. Then provide a DETAILED ANSWER KEY with a marking scheme (how many marks for each point) so any teacher can correct it consistently.`,
+  quiz: s=>`${ROLE(s)}\n\nMake a fun ${s.qcount}-question quiz on "${s.topic}" with 4 options each and the correct answer clearly marked. Mix easy and tricky questions. Format it so I can directly enter it into Kahoot or Quizizz.`,
+  remarks: s=>`${ROLE(s)}\n\nWrite personalised report-card remarks (2 lines each, encouraging but honest — always one strength and one area to improve, in language parents appreciate) for these students:\n${s.students||'[paste student names and traits, one per line]'}`,
+  parent: s=>`${ROLE(s)}\n\nWrite a short, polite WhatsApp message to parents about: ${s.note||s.topic}. Warm and respectful tone. Keep it under 80 words.`,
+  slides: s=>`${ROLE(s)}\n\nCreate a slide-by-slide outline (8-10 slides) for a lesson on "${s.topic}". For each slide give: a title, 3 short bullet points, and one image idea. Make it ready to paste into Gamma.app or Canva to auto-build the slides.`,
+  explain: s=>`${ROLE(s)}\n\nExplain the concept "${s.note||s.topic}" to a Class ${s.cls} student using a simple analogy from everyday Indian life, in under 100 words. Then give one example and one common mistake students make.`,
+  activity: s=>`${ROLE(s)}\n\nGive me 5 low-cost, no-tech classroom activities to teach "${s.topic}" that work for a class of 40 students in a normal classroom. For each: the activity, what it teaches, and the time needed.`,
+  remedial: s=>`${ROLE(s)}\n\nA Class ${s.cls} student is weak in "${s.topic}". Give a simple 3-step plan to help them catch up, plus 3 very easy practice questions to build their confidence, and one encouraging line to tell the student.`,
+};
+
+const EXTRA = { paper:'marks', quiz:'marks', remarks:'students', parent:'note', explain:'note' };
+const NOTE_LABEL = { parent:'What is the message about? (exam date, PTM, holiday, fee reminder…)', explain:'Which exact concept should be explained?' };
+
+/* ---------------- STATE ---------------- */
+let S = { task:'lesson', cls:'8', sub:'Science', topic:'', lang:'English', marks:'50', qcount:'10', students:'', note:'' };
+
+/* ---------------- BUILD UI ---------------- */
+const tilesEl = document.getElementById('tiles');
+TASKS.forEach(t=>{
+  const d=document.createElement('div'); d.className='tile'+(t.id==='lesson'?' active':'');
+  d.dataset.id=t.id; d.innerHTML=`<span class="ic">${t.ic}</span><span class="t">${t.t}</span>`;
+  d.onclick=()=>{ document.querySelectorAll('.tile').forEach(x=>x.classList.remove('active'));
+    d.classList.add('active'); S.task=t.id; refreshExtras(); render(); };
+  tilesEl.appendChild(d);
+});
+const clsEl=document.getElementById('cls');
+['LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12'].forEach(c=>{
+  const o=document.createElement('option'); o.value=c; o.textContent=(c==='LKG'||c==='UKG')?c:'Class '+c;
+  if(c==='8')o.selected=true; clsEl.appendChild(o);
+});
+
+function refreshExtras(){
+  ['extraMarks','extraStudents','extraNote'].forEach(i=>document.getElementById(i).classList.add('hide'));
+  const e=EXTRA[S.task];
+  if(e==='marks') document.getElementById('extraMarks').classList.remove('hide');
+  if(e==='students') document.getElementById('extraStudents').classList.remove('hide');
+  if(e==='note'){ document.getElementById('extraNote').classList.remove('hide');
+    document.getElementById('lblNote').textContent = NOTE_LABEL[S.task]||'Details';
+  }
+  // topic label tweaks
+  document.getElementById('lblTopic').textContent =
+    (S.task==='remarks')?'Subject area (optional)':'Chapter / Topic';
+}
+
+/* bind inputs */
+clsEl.onchange=e=>{S.cls=e.target.value; render();};
+document.getElementById('sub').onchange=e=>{S.sub=e.target.value; render();};
+document.getElementById('topic').oninput=e=>{S.topic=e.target.value; render();};
+document.getElementById('marks').onchange=e=>{S.marks=e.target.value; render();};
+document.getElementById('qcount').oninput=e=>{S.qcount=e.target.value; render();};
+document.getElementById('students').oninput=e=>{S.students=e.target.value; render();};
+document.getElementById('note').oninput=e=>{S.note=e.target.value; render();};
+document.querySelectorAll('#langPills .lp').forEach(p=>{
+  p.onclick=()=>{ document.querySelectorAll('#langPills .lp').forEach(x=>x.classList.remove('active'));
+    p.classList.add('active'); S.lang=p.dataset.l; render(); };
+});
+
+/* ---------------- RENDER PROMPT ---------------- */
+function render(){
+  const txt = BUILD[S.task](S);
+  document.getElementById('out').textContent = txt;
+  return txt;
+}
+
+/* ---------------- ACTIONS ---------------- */
+function copy(txt){
+  if(navigator.clipboard) return navigator.clipboard.writeText(txt).catch(()=>fallback(txt));
+  fallback(txt);
+}
+function fallback(txt){ const t=document.createElement('textarea'); t.value=txt; document.body.appendChild(t);
+  t.select(); try{document.execCommand('copy')}catch(e){} t.remove(); }
+function toast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),1700); }
+
+function copyOnly(){ copy(render()); toast('Prompt copied ✓'); }
+function go(which){
+  const txt=render(); copy(txt);
+  toast('Copied — opening '+(which==='chatgpt'?'ChatGPT':'Gemini')+' ✓');
+  const url = which==='chatgpt'
+    ? 'https://chatgpt.com/?q='+encodeURIComponent(txt)
+    : 'https://gemini.google.com/app';
+  setTimeout(()=>window.open(url,'_blank'),350);
+}
+function shareWA(){
+  const msg = 'Try this free *Teacher AI Co-Pilot* — make lesson plans, question papers & worksheets in seconds with AI. Shared by Mahendiran Kannan (AI for Teachers). 📱 99944 25013';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+/* init */
+refreshExtras(); render();
+</script>
+</body>
+</html>
